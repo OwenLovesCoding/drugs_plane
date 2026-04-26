@@ -25,8 +25,8 @@ namespace RequestAllControllers
         {
             try
             {
-                var data = await _requestService.GetDataAsync(name);
-                return Ok(data);
+                //  _requestService.GetSuggestionsAsync(name);
+                return Ok(await _requestService.GiveSuggestionsAsync(new List<string> { name }));
             }
             catch (Exception ex)
             {
