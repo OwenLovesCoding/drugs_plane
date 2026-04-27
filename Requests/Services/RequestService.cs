@@ -22,7 +22,7 @@ namespace RequestAllServices
             httpClient.BaseAddress = configuration.GetValue<Uri>("RXNorm:BaseUrl");
         }
 
-        public async Task GetSuggestionsAsync(string value)
+        public async Task<List<string>> GetSuggestionsAsync(string value)
         {
             try
             {
@@ -40,14 +40,7 @@ namespace RequestAllServices
                     .GetProperty("suggestionList")
                     .GetProperty("suggestion");
 
-                // Console.WriteLine($"Received suggestions: {allSuggestions.GetType()}");
-
-                var toObject = JsonSerializer.Deserialize<List<string>>(
-                    allSuggestions.GetRawText()
-                );
-                // Console.WriteLine($"Deserialized suggestions: {toObject?.GetType()}");
-
-                await this.GiveSuggestionsAsync(toObject!);
+                return allSuggestions.EnumerateArray().Select(s => s.GetString()!).ToList();
             }
             catch (UriFormatException Ux)
             {
@@ -75,16 +68,43 @@ namespace RequestAllServices
             }
         }
 
-        public async Task<Dictionary<int, string>> GiveSuggestionsAsync(List<string> names)
+        // public async Task<Dictionary<int, string>> GiveSuggestionsAsync(List<string> names)
+        // {
+        //     var suggestions = new Dictionary<int, string>();
+        //     foreach (var item in names)
+        //     {
+        //         suggestions.Add(names.IndexOf(item), item.ToString());
+        //     }
+        //     // return suggestions;
+        //     // return suggestions;
+        //     return suggestions;
+        // }
+
+        public async Task<JsonElement> GetDrugDataAsync(List<string> suggestions)
         {
-            var suggestions = new Dictionary<int, string>();
-            foreach (var item in names)
+            try
             {
-                suggestions.Add(names.IndexOf(item), item.ToString());
+                Dictionary<int, string> drugData = new Dictionary<int, string>();
+
+                foreach (var item in suggestions)
+                {
+                    var response = await _httpClient.GetAsync($"/REST/drugs.json?name={item}");
+
+                    response.EnsureSuccessStatusCode();
+
+                    var content = JsonSerializer.Deserialize<JsonElement>(
+                        await response.Content.ReadAsStringAsync()
+                    );
+                    drugData.Add(suggestions.IndexOf(item), content.ToString());
+                }
+
+                return JsonSerializer.Deserialize<JsonElement>(JsonSerializer.Serialize(drugData));
             }
-            // return suggestions;
-            // return suggestions;
-            return suggestions;
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Error fetching drug data: {ex.Message}");
+                throw;
+            }
         }
-    }
+    };
 }
